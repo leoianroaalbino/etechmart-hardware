@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { createClient } from '@supabase/supabase-js'
+import { Overview, Reports } from './Analytics'
 
 const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
@@ -531,29 +532,30 @@ function Admin({ flash, onShop }) {
   const [orders, setOrders] = useState([])
   const [stock, setStock] = useState([])
   const [syncs, setSyncs] = useState([])
+  const [suppliers, setSuppliers] = useState([])
   const [lastSync, setLastSync] = useState(null)
 
   const load = useCallback(async () => {
-    const [o, s, l] = await Promise.all([
+    const [o, s, l, sp] = await Promise.all([
       supabase.from('orders')
-        .select('*, customer(app_user(full_name, email)), payment_transaction(method, status)')
+        .select(`*, customer(customer_id, app_user(full_name, email)),
+                 payment_transaction(method, status, amount, paid_at),
+                 order_item(quantity, unit_price, product(product_id, name, sku, category(name), supplier(name)))`)
         .order('created_at', { ascending: false }),
       supabase.from('product')
-        .select('product_id, sku, name, price, status, category(name), inventory(inventory_id, qty_in_stock, restock_level, stock_status, total_sold)')
+        .select('product_id, sku, name, brand, price, status, category(name), supplier(name), inventory(inventory_id, qty_in_stock, restock_level, stock_status, total_sold)')
         .order('name'),
       supabase.from('central_sync_log').select('*').order('synced_at', { ascending: false }).limit(10),
+      supabase.from('supplier').select('supplier_id, name, contact_email, contact_phone, purchase_order(quantity, status)').order('name'),
     ])
     if (o.error) flash(o.error.message)
     setOrders(o.data || [])
     setStock(s.data || [])
     setSyncs(l.data || [])
+    setSuppliers(sp.data || [])
   }, [flash])
 
   useEffect(() => { load() }, [load])
-
-  const revenue = orders.filter((o) => o.status !== 'cancelled').reduce((s, o) => s + Number(o.total_amount), 0)
-  const pending = orders.filter((o) => o.status === 'pending' || o.status === 'paid').length
-  const lowItems = stock.filter((p) => one(p.inventory) && one(p.inventory).stock_status !== 'in_stock')
 
   async function changeStatus(o, status) {
     if (status === o.status) return
@@ -605,31 +607,16 @@ function Admin({ flash, onShop }) {
         <button onClick={onShop}>View Shop</button>
       </div>
       <div className="chips">
-        {['overview', 'orders', 'inventory', 'central'].map((t) => (
+        {['overview', 'reports', 'orders', 'inventory', 'central'].map((t) => (
           <button key={t} className={'chip' + (tab === t ? ' on' : '')} onClick={() => setTab(t)}>
             {t === 'central' ? 'central sync' : t}
           </button>
         ))}
       </div>
 
-      {tab === 'overview' && (
-        <>
-          <div className="stats">
-            <div className="card stat"><span>Revenue</span><strong>{peso(revenue)}</strong></div>
-            <div className="card stat"><span>Orders</span><strong>{orders.length}</strong></div>
-            <div className="card stat"><span>To process</span><strong>{pending}</strong></div>
-            <div className="card stat"><span>Low / out of stock</span><strong>{lowItems.length}</strong></div>
-          </div>
-          <h3>Needs restocking</h3>
-          {lowItems.length === 0 && <p className="muted">Everything is stocked.</p>}
-          {lowItems.map((p) => (
-            <div key={p.product_id} className="card row">
-              <span>{p.name} <span className="muted">({p.sku})</span></span>
-              <StockBadge inv={one(p.inventory)} />
-            </div>
-          ))}
-        </>
-      )}
+      {tab === 'overview' && <Overview orders={orders} stock={stock} />}
+
+      {tab === 'reports' && <Reports orders={orders} stock={stock} suppliers={suppliers} flash={flash} />}
 
       {tab === 'orders' && (
         <div className="scroll">

@@ -113,3 +113,13 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
   .detail, .two { grid-template-columns: 1fr; }
   main { padding: 16px; }
 }
+
+/* analytics */
+.eyebrow { margin: 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.two.even { grid-template-columns: 1fr 1fr; margin-bottom: 12px; }
+.chart { width: 100%; height: auto; display: block; }
+.donutwrap { display: grid; gap: 12px; }
+.donut { width: 190px; height: 190px; margin: 0 auto; display: block; }
+.legend .row { font-size: 14px; padding: 3px 0; flex-wrap: nowrap; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+@media (max-width: 720px) { .two.even { grid-template-columns: 1fr; } }
